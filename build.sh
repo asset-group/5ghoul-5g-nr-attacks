@@ -12,6 +12,12 @@ set +u
 source "$MINIFORGE/etc/profile.d/conda.sh"
 conda activate "$PREFIX"
 set -u
+# OAI compiles here (all compilation lives in build.sh), before the fuzzer
+# flag exports below: those clang flags must not leak into the gcc OAI build.
+# Same conda toolchain (single-env setup, no second env); the helper
+# auto-builds lksctp-tools into $PREFIX when absent.
+export OAI_TOOLCHAIN=conda OAI_CONDA_PREFIX="$PREFIX"
+"$ROOT/scripts/build_oai_shm.sh" "$PREFIX"
 GCCDIR="$PREFIX/lib/gcc/x86_64-conda-linux-gnu/16.2.0"
 [[ -d "$GCCDIR" ]] || { echo "Missing GCC 16.2.0 headers: $GCCDIR" >&2; exit 1; }
 export CC="$PREFIX/bin/clang-23" CXX="$PREFIX/bin/clang++-23"

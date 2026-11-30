@@ -97,9 +97,5 @@ fi
 "$ROOT/scripts/apply_patches.sh" ./modules
 "$ROOT/scripts/build_mongo_driver.sh" "$DEPS" "$PREFIX"
 "$ROOT/scripts/build_open5gs.sh" "$DEPS" "$PREFIX"
-# OAI builds under the same conda toolchain (single-env setup, no second env).
-# The helper auto-builds lksctp-tools into $PREFIX when absent.
-export OAI_TOOLCHAIN=conda OAI_CONDA_PREFIX="$PREFIX"
-"$ROOT/scripts/build_oai_shm.sh" "$PREFIX"
-printf '\nInstalled env: %s\nOpen5GS: %s\nOAI dist: %s\nNext: ./build.sh\n' \
+printf '\nInstalled env: %s\nOpen5GS: %s\nOAI dist (built by ./build.sh): %s\nNext: ./build.sh\n' \
   "$PREFIX" "$ROOT/3rd-party/open5gs-core/build/tests/app/5gc" "$ROOT/.deps/oai-shm/bin"

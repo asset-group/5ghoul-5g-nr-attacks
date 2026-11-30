@@ -69,7 +69,7 @@
 
 5Ghoul drives OpenAirInterface over a POSIX shared-memory interface
 (`src/drivers/shm_interface`). A stock OAI build has no such interface, so the
-installer applies `patches/oai-shm-v3.0.0.patch` to exactly **v3.0.0**
+build applies `patches/oai-shm-v3.0.0.patch` to exactly **v3.0.0**
 (`6f89078b409e671fa566782f67aae9de52fd55d8`) before building.
 
 ```bash
@@ -82,7 +82,7 @@ cd 5ghoul-5g-nr-attacks
 `params_libconfig` provides the config loader the gNB dlopen()s at startup and
 `rfsimulator` the simulated radio; without them startup fails with
 `libparams_libconfig.so` / `librfsimulator.so` load errors.
-The installer places both executables and their runtime libraries in
+The build places both executables and their runtime libraries in
 `.deps/oai-shm/bin`. It does not install or replace anything under `/opt`.
 
 OAI calls `mlockall()`, and WSL's default `RLIMIT_MEMLOCK` is 64 MiB, which is
@@ -95,10 +95,11 @@ sudo prlimit --msgqueue=16777216:16777216 --memlock=unlimited:unlimited -- \
      -O configs/5gnr_gnb/rfsim.n78.106.conf
 ```
 
-`requirements.sh` provisions OAI's pinned ASN1 compiler inside its own build
-tree and the validated SIMDe header checkout/symlink. No preinstalled
-`/opt/asn1c`, manual header clone, or `build_oai --install-deps` is needed.
-The installer requires the genuine UE-zero/gNB-12 SHM symbol gates and one
+`build.sh` compiles OAI under the same conda gcc toolchain and provisions
+the validated SIMDe header checkout/symlink inside its own build tree. ASN1
+code generation uses the preinstalled `/opt/asn1c` compiler; no manual
+header clone or `build_oai --install-deps` is needed.
+The build requires the genuine UE-zero/gNB-12 SHM symbol gates and one
 gNB/zero UE `shm_init` calls before packaging the distribution.
 
 The patch adds:
@@ -440,11 +441,11 @@ packages, bootstraps checksummed Miniforge 26.9.4-2 if absent, creates or update
 repairs Boost.System metadata and the liblzma development symlink, initializes
 all five submodules, and applies their patches without resetting/cleaning local
 files. Conflicting patches or dirty wrong-version checkouts fail loudly.
-It then builds libmongoc/libbson 1.30.2, patched Open5GS v2.8.0, and the separate
-OAI v3.0.0 SHM distribution. OAI uses native GCC/G++ 15 and its own pinned ASN1
-compiler; 5Ghoul/Open5GS use the conda Clang toolchain.
+It then builds libmongoc/libbson 1.30.2 and patched Open5GS v2.8.0;
+5Ghoul/Open5GS use the conda Clang toolchain.
 
-`build.sh` always performs the one CMake configure and an incremental Ninja
+`build.sh` first builds the OAI v3.0.0 SHM distribution under the same conda
+gcc toolchain, then performs the one CMake configure and an incremental Ninja
 build through that conda environment. It selects GCC 16.2.0 headers explicitly,
 supplies `-include cstdint`, preserves lld probe/LLVM archive handling and the
 proven include/link flags, and disables Wireshark GUI, Lua and WERROR. It does

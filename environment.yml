@@ -25,6 +25,11 @@ dependencies:
   - pkg-config
   - flex
   - bison
+  # OAI native-source builds (asn1c bootstrap, lksctp, install gating).
+  - autoconf
+  - automake
+  - libtool
+  - patchelf
   - swig
   - git
   - zstd

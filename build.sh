@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 MINIFORGE=${MINIFORGE_ROOT:-$HOME/miniforge3}
 PREFIX="$MINIFORGE/envs/5ghoul23"
+DEPS="$ROOT/.deps"
 [[ $# == 0 ]] || { echo 'usage: ./build.sh (configure + incremental Ninja)' >&2; exit 1; }
 [[ -f "$MINIFORGE/etc/profile.d/conda.sh" && -d "$PREFIX/conda-meta" ]] || {
   echo 'Run ./requirements.sh first to install 5ghoul23' >&2; exit 1;
@@ -12,9 +13,12 @@ set +u
 source "$MINIFORGE/etc/profile.d/conda.sh"
 conda activate "$PREFIX"
 set -u
-# OAI compiles here (all compilation lives in build.sh), before the fuzzer
-# flag exports below: those clang flags must not leak into the gcc OAI build.
-# Same conda toolchain (single-env setup, no second env); the helper
+# All compilation lives in build.sh, before the fuzzer flag exports below:
+# those clang flags must not leak into the gcc builds that follow their own
+# pinned toolchains. Original install order preserved (mongo, Open5GS, OAI).
+"$ROOT/scripts/build_mongo_driver.sh" "$DEPS" "$PREFIX"
+"$ROOT/scripts/build_open5gs.sh" "$DEPS" "$PREFIX"
+# OAI uses the same conda toolchain (single-env setup, no second env); the helper
 # auto-builds lksctp-tools into $PREFIX when absent.
 export OAI_TOOLCHAIN=conda OAI_CONDA_PREFIX="$PREFIX"
 "$ROOT/scripts/build_oai_shm.sh" "$PREFIX"

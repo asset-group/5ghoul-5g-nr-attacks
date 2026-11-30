@@ -95,7 +95,5 @@ fi
 "$ROOT/scripts/apply_patches.sh" 3rd-party
 "$ROOT/scripts/apply_patches.sh" ./libs
 "$ROOT/scripts/apply_patches.sh" ./modules
-"$ROOT/scripts/build_mongo_driver.sh" "$DEPS" "$PREFIX"
-"$ROOT/scripts/build_open5gs.sh" "$DEPS" "$PREFIX"
-printf '\nInstalled env: %s\nOpen5GS: %s\nOAI dist (built by ./build.sh): %s\nNext: ./build.sh\n' \
+printf '\nInstalled env: %s\nOpen5GS (built by ./build.sh): %s\nOAI dist (built by ./build.sh): %s\nNext: ./build.sh\n' \
   "$PREFIX" "$ROOT/3rd-party/open5gs-core/build/tests/app/5gc" "$ROOT/.deps/oai-shm/bin"

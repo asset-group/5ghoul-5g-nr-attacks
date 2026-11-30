@@ -441,11 +441,11 @@ packages, bootstraps checksummed Miniforge 26.9.4-2 if absent, creates or update
 repairs Boost.System metadata and the liblzma development symlink, initializes
 all five submodules, and applies their patches without resetting/cleaning local
 files. Conflicting patches or dirty wrong-version checkouts fail loudly.
-It then builds libmongoc/libbson 1.30.2 and patched Open5GS v2.8.0;
-5Ghoul/Open5GS use the conda Clang toolchain.
+It does not compile anything; all compilation happens in `build.sh`.
 
-`build.sh` first builds the OAI v3.0.0 SHM distribution under the same conda
-gcc toolchain, then performs the one CMake configure and an incremental Ninja
+`build.sh` first builds libmongoc/libbson 1.30.2 and patched Open5GS v2.8.0
+(conda Clang toolchain) plus the OAI v3.0.0 SHM distribution (conda gcc
+toolchain), then performs the one CMake configure and an incremental Ninja
 build through that conda environment. It selects GCC 16.2.0 headers explicitly,
 supplies `-include cstdint`, preserves lld probe/LLVM archive handling and the
 proven include/link flags, and disables Wireshark GUI, Lua and WERROR. It does

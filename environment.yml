@@ -35,6 +35,10 @@ dependencies:
   # libtalloc-dev stays apt.
   - libmicrohttpd
   - yaml
+  # USRP/X310 RF driver for OAI (OAI_USRP=ON). Pinned to 4.11.0.0: OAI
+  # v3.0.0's radio/USRP/CMakeLists.txt special-cases that version
+  # (Boost::thread link).
+  - uhd=4.11.0.0
   # Former apt -dev packages, kept available from conda instead of the
   # system requirements (no in-tree consumer today; uhubctl's prebuilt
   # binary still uses the system libusb runtime).
@@ -52,6 +56,12 @@ dependencies:
   - graphviz
   - cxxopts
   - glib
+  # ModemManager build deps (libgudev has no conda-forge package; apt).
+  - dbus
+  - gettext
+  - gobject-introspection
+  - libsystemd
+  - libxslt
   - freetype
   - zlib
   - libpcap

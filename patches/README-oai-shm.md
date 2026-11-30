@@ -1,6 +1,6 @@
 # OAI SHM patch (v3.0.0)
 
-`patches/oai-shm-v3.0.0.patch` adds the 5Ghoul shared-memory interface to a
+`3rd-party/oai_5g_sa.patch` adds the 5Ghoul shared-memory interface to a
 vanilla OpenAirInterface checkout at tag **v3.0.0** (`6f89078`).
 
 The normal installation/build entry points are:
@@ -19,16 +19,23 @@ sources, and rejects conflicting tracked/staged edits before changing the
 driver symlink. Repeated installation is incremental and does not discard
 local files. No `/opt` installation is used or replaced.
 
-## Why this is not `3rd-party/oai_5g_sa.patch`
+## Location: `3rd-party/oai_5g_sa.patch`
 
-`scripts/apply_patches.sh` derives the target submodule from the patch
-filename (`<folder>/<name>.patch` is applied inside submodule `<folder>/<name>`).
-`3rd-party/oai_5g_sa.patch` therefore belongs to the vendored
-`3rd-party/oai_5g_sa` submodule, which is pinned at **2023.w03**. That patch is
-the original 5Ghoul OAI patch (61 hunks, 26 files) and still applies to that
-submodule only. Overwriting it with a v3.0.0 diff would silently break the
-submodule build, so the v3.0.0 patch lives in `patches/` with its own entry
-point instead.
+Like every submodule patch, this file lives next to its submodule and is
+applied into it by `scripts/apply_patches.sh 3rd-party` (which derives the
+target from the filename), so `requirements.sh` produces the SHM-patched
+v3.0.0 tree on every fresh install.
+
+The conda `build_oai_shm.sh` flow reuses the same file for its external
+v3.0.0 build checkout through `scripts/apply_oai_shm_patch.sh`, which
+additionally manages the `shm_interface` driver symlink (the one step
+`apply_patches.sh` does not do; the helper also works on the vendored
+submodule itself).
+
+The original 5Ghoul OAI patch for 2023.w03 (61 hunks, 26 files) was replaced
+when the pin moved to v3.0.0; it survives in git history
+(`git log -- 3rd-party/oai_5g_sa.patch`) as the porting reference for the
+interception points below.
 
 ## What the patch contains
 
@@ -57,9 +64,9 @@ was dropped because its original anchor disappeared. What remains out of scope:
 
 ## Interception points
 
-Every ACTIVE interception point of `3rd-party/oai_5g_sa.patch` (2023.w03), and
-where it lives in v3.0.0. The event ids, queues and framing are unchanged, so
-the 5Ghoul side needs no modification.
+Every ACTIVE interception point of the original 2023.w03 patch (in git
+history), and where it lives in v3.0.0. The event ids, queues and framing
+are unchanged, so the 5Ghoul side needs no modification.
 
 | # | 2023.w03 anchor | v3.0.0 site | SHM event / queue | kind |
 |---|-----------------|-------------|-------------------|------|

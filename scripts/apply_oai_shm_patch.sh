@@ -4,18 +4,19 @@
 #   scripts/apply_oai_shm_patch.sh <path-to-oai-checkout>
 #
 # The patch is 5Ghoul-specific and targets exactly tag v3.0.0 (6f89078).
-# It is NOT applied through scripts/apply_patches.sh, because that script
-# derives the target submodule from the patch filename and only handles the
-# vendored 3rd-party/ submodules (oai_5g_sa is pinned at 2023.w03).
+# It lives at 3rd-party/oai_5g_sa.patch, next to its submodule, and
+# scripts/apply_patches.sh applies it to the vendored checkout. This helper
+# reuses the same file for external build checkouts (and adds the
+# shm_interface symlink, which apply_patches.sh does not manage).
 set -euo pipefail
 
-PATCH_NAME="oai-shm-v3.0.0.patch"
+PATCH_NAME="oai_5g_sa.patch"
 EXPECTED_TAG="v3.0.0"
 EXPECTED_HEAD="6f89078b409e671fa566782f67aae9de52fd55d8"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-PATCH="$ROOT/patches/$PATCH_NAME"
+PATCH="$ROOT/3rd-party/$PATCH_NAME"
 SHM_DIR="$ROOT/src/drivers/shm_interface"
 
 die() { echo "ERROR: $*" >&2; exit 1; }

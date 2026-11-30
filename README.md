@@ -69,7 +69,7 @@
 
 5Ghoul drives OpenAirInterface over a POSIX shared-memory interface
 (`src/drivers/shm_interface`). A stock OAI build has no such interface, so the
-build applies `patches/oai-shm-v3.0.0.patch` to exactly **v3.0.0**
+build applies `3rd-party/oai_5g_sa.patch` to exactly **v3.0.0**
 (`6f89078b409e671fa566782f67aae9de52fd55d8`) before building.
 
 ```bash

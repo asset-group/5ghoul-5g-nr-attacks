@@ -18,17 +18,21 @@ trap 'echo "requirements.sh: failed at line $LINENO" >&2' ERR
 df -h "$ROOT"
 
 # Conda provides the 5Ghoul toolchain/libraries. Native development packages
-# are required for Linux SCTP/core metadata and OAI's separate GCC 15 build.
+# are required for Open5GS's talloc (no conda-forge package), the system
+# pkg-config binary Open5GS's meson setup relies on, CEF runtime libraries,
+# and host/network tooling. Former -dev requirements without a conda package
+# gap (fftw/blas/lapack/gmp/readline/usb/mbedtls/yaml-cpp) are conda
+# packages now, not apt. libgnutls28-dev goes with them: it depends on
+# libgmp-dev (cannot prune gmp while it stays), and both Open5GS and the
+# fuzzer already link conda gnutls/curl.
 SUDO=()
 if ((EUID)); then SUDO=(sudo); fi
 "${SUDO[@]}" apt-get update
 "${SUDO[@]}" apt-get install -y --no-install-recommends \
-  ca-certificates curl git sudo build-essential gcc-15 g++-15 cmake ninja-build \
+  ca-certificates curl git sudo build-essential cmake ninja-build \
   pkg-config autoconf automake libtool bison flex binutils patchelf \
-  libconfig-dev libsctp-dev libtalloc-dev libyaml-dev libyaml-cpp-dev \
-  libssl-dev libgnutls28-dev zlib1g-dev libreadline-dev libfftw3-dev \
-  libmbedtls-dev libblas-dev liblapack-dev libgmp-dev libusb-1.0-0-dev \
-  libx11-dev libxft-dev libxt-dev libasound2-dev libpulse-dev \
+  libtalloc-dev \
+  libssl-dev zlib1g-dev \
   libxss1 libnss3 libnspr4 libatk-bridge2.0-0 libxtst6 \
   kmod psmisc tcpdump iproute2 iptables util-linux xxd
 

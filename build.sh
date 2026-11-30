@@ -20,7 +20,6 @@ set -u
 "$ROOT/scripts/build_open5gs.sh" "$DEPS" "$PREFIX"
 # OAI uses the same conda toolchain (single-env setup, no second env); the helper
 # auto-builds lksctp-tools into $PREFIX when absent.
-export OAI_TOOLCHAIN=conda OAI_CONDA_PREFIX="$PREFIX"
 "$ROOT/scripts/build_oai_shm.sh" "$PREFIX"
 GCCDIR="$PREFIX/lib/gcc/x86_64-conda-linux-gnu/16.2.0"
 [[ -d "$GCCDIR" ]] || { echo "Missing GCC 16.2.0 headers: $GCCDIR" >&2; exit 1; }

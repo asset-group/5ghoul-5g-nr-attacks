@@ -30,6 +30,22 @@ dependencies:
   - automake
   - libtool
   - patchelf
+  # Open5GS link deps, migrated off apt (were libyaml-dev libtalloc-dev
+  # plus transitive libmicrohttpd). talloc has no conda-forge package;
+  # libtalloc-dev stays apt.
+  - libmicrohttpd
+  - yaml
+  # Former apt -dev packages, kept available from conda instead of the
+  # system requirements (no in-tree consumer today; uhubctl's prebuilt
+  # binary still uses the system libusb runtime).
+  - fftw
+  - gmp
+  - libblas
+  - liblapack
+  - libusb
+  - mbedtls
+  - readline
+  - yaml-cpp
   - swig
   - git
   - zstd

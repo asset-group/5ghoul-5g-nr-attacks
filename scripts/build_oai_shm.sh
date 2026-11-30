@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Internal requirements.sh helper: native, simulation-only OAI v3.0.0 + SHM.
+# Internal build.sh helper: conda-built, simulation-only OAI v3.0.0 + SHM.
 # No sudo, /opt installation, SDR dependency installation, or runtime launch.
 set -euo pipefail
 
@@ -28,76 +28,49 @@ unset CMAKE_PREFIX_PATH CMAKE_LIBRARY_PATH CMAKE_INCLUDE_PATH CMAKE_TOOLCHAIN_FI
 unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER
 unset PKG_CONFIG_PATH PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR CONFIG_SITE MAKE MAKEFLAGS MFLAGS
 unset CONDA_BUILD_SYSROOT CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM CMAKE_GENERATOR_TOOLSET
-# Toolchain selection. Native is the default and is byte-identical to the
-# historical behavior. Conda mode (OAI_TOOLCHAIN=conda) builds with a conda
-# gcc toolchain (same major as 5ghoul23, or a dedicated OAI env) and prefix
-# libraries; only lksctp-tools is built from source (no conda-forge package).
-OAI_TOOLCHAIN="${OAI_TOOLCHAIN:-native}"
-OAI_CONDA_PREFIX="${OAI_CONDA_PREFIX:-}"
+# Toolchain: the conda gcc toolchain and prefix libraries ($PREFIX, the
+# script argument, normally 5ghoul23). Only lksctp-tools is built from
+# source (no conda-forge package).
 OAI_ASN1C_EXEC="${OAI_ASN1C_EXEC:-/opt/asn1c/bin/asn1c}"
 LKSCTP_URL="https://github.com/sctp/lksctp-tools.git"
 LKSCTP_HEAD=7fd50d62887b59baaad31b006ababb49e8d91a25
-if [ "$OAI_TOOLCHAIN" = conda ]; then
-  [ -n "$OAI_CONDA_PREFIX" ] || die "OAI_TOOLCHAIN=conda requires OAI_CONDA_PREFIX"
-  [ -d "$OAI_CONDA_PREFIX/bin" ] || die "conda toolchain env not found: $OAI_CONDA_PREFIX"
-  OAI_CONDA_PREFIX="$(cd "$OAI_CONDA_PREFIX" && pwd -P)"
-  export PATH="$OAI_CONDA_PREFIX/bin:/usr/bin:/bin" LC_ALL=C
-  export CC="$OAI_CONDA_PREFIX/bin/gcc" CXX="$OAI_CONDA_PREFIX/bin/g++"
-  export PKG_CONFIG_LIBDIR="$OAI_CONDA_PREFIX/lib/pkgconfig" PKG_CONFIG_PATH="$OAI_CONDA_PREFIX/lib/pkgconfig"
-  for tool in gcc g++ cmake ninja pkg-config autoreconf autoconf automake \
-    libtoolize bison flex make ar nm objdump readelf patchelf; do
-    [ -x "$OAI_CONDA_PREFIX/bin/$tool" ] || die "missing conda prerequisite: $OAI_CONDA_PREFIX/bin/$tool"
-  done
-  [ -x /usr/bin/flock ] || die "missing native prerequisite: /usr/bin/flock"
-  "$OAI_CONDA_PREFIX/bin/pkg-config" --exists libconfig openssl zlib libcap ||
-    die "conda prefix lacks libconfig/openssl/zlib/libcap: $OAI_CONDA_PREFIX"
-  if [ ! -f "$OAI_CONDA_PREFIX/include/netinet/sctp.h" ] || [ ! -f "$OAI_CONDA_PREFIX/lib/libsctp.so" ]; then
-    printf 'building pinned lksctp-tools into %s\n' "$OAI_CONDA_PREFIX"
-    LK="$DEPS/.lksctp-build"
-    rm -rf "$LK" && git init -q "$LK" &&
-      git -C "$LK" remote add origin "$LKSCTP_URL" &&
-      git -C "$LK" fetch -q --depth 1 origin "$LKSCTP_HEAD" &&
-      git -C "$LK" checkout -q --detach FETCH_HEAD ||
-      die "lksctp fetch failed"
-    (cd "$LK" && ./bootstrap > bootstrap.log 2>&1 &&
-      ./configure --prefix="$OAI_CONDA_PREFIX" > configure.log 2>&1 &&
-      make -j8 > make.log 2>&1 && make install > install.log 2>&1) ||
-      die "lksctp build failed (see $LK/*.log)"
-  fi
-  # Fresh mouse07410@ASN1_HEAD builds segfault with current flex/bison (native
-  # and conda alike); asn1c is build-time codegen only, so conda mode uses a
-  # known-good installed compiler (override with OAI_ASN1C_EXEC, empty value
-  # restores the pinned ExternalProject download path).
-  CMAKE_BIN="$OAI_CONDA_PREFIX/bin/cmake" NINJA_BIN="$OAI_CONDA_PREFIX/bin/ninja"
-  PKGCONF="$OAI_CONDA_PREFIX/bin/pkg-config" STAMP_TAG="conda-v1"
-  ASN1C_CMAKE_ARG="-DASN1C_EXEC:FILEPATH=$OAI_ASN1C_EXEC" ASN1C_AUTO_DL=OFF
-  ASN1C_CHECK_BIN="$OAI_ASN1C_EXEC"
-  if [ -z "$OAI_ASN1C_EXEC" ]; then
-    ASN1C_CMAKE_ARG="-DASN1C_EXEC:FILEPATH=" ASN1C_AUTO_DL=ON
-    ASN1C_CHECK_BIN="$BUILD/bin/asn1c"
-  else
-    [ -x "$OAI_ASN1C_EXEC" ] || die "working asn1c required: $OAI_ASN1C_EXEC"
-  fi
-else
-  [ "$OAI_TOOLCHAIN" = native ] || die "unknown OAI_TOOLCHAIN: $OAI_TOOLCHAIN"
-  export PATH=/usr/bin:/bin CC=/usr/bin/gcc-15 CXX=/usr/bin/g++-15 LC_ALL=C
-  # Apt prerequisites (requirements.sh installs these, not this helper):
-  # build-essential gcc-15 g++-15 cmake ninja-build git ca-certificates pkg-config
-  # autoconf automake libtool bison flex libconfig-dev libsctp-dev libssl-dev
-  # zlib1g-dev xxd patchelf binutils util-linux. ccache is optional.
-  for tool in git cmake ninja pkg-config gcc-15 g++-15 autoreconf autoconf automake \
-    libtoolize bison flex make ar nm objdump readelf xxd patchelf ldd flock; do
-    [ -x "/usr/bin/$tool" ] || die "missing native prerequisite: /usr/bin/$tool"
-  done
-  [ "$(/usr/bin/gcc-15 -dumpversion)" = 15 ] || die "native GCC 15 required"
-  [ "$(/usr/bin/g++-15 -dumpversion)" = 15 ] || die "native G++ 15 required"
-  pkg-config --exists libconfig openssl || die "install libconfig-dev and libssl-dev"
-  [ -f /usr/include/netinet/sctp.h ] || die "install libsctp-dev"
-  [ -f /usr/include/zlib.h ] || die "install zlib1g-dev"
-  CMAKE_BIN=/usr/bin/cmake NINJA_BIN=/usr/bin/ninja PKGCONF=/usr/bin/pkg-config
-  STAMP_TAG="native-v1"
+[ -d "$PREFIX/bin" ] || die "conda toolchain env not found: $PREFIX"
+export PATH="$PREFIX/bin:/usr/bin:/bin" LC_ALL=C
+export CC="$PREFIX/bin/gcc" CXX="$PREFIX/bin/g++"
+export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+for tool in gcc g++ cmake ninja pkg-config autoreconf autoconf automake \
+  libtoolize bison flex make ar nm objdump readelf patchelf; do
+  [ -x "$PREFIX/bin/$tool" ] || die "missing conda prerequisite: $PREFIX/bin/$tool"
+done
+[ -x /usr/bin/flock ] || die "missing native prerequisite: /usr/bin/flock"
+"$PREFIX/bin/pkg-config" --exists libconfig openssl zlib libcap ||
+  die "conda prefix lacks libconfig/openssl/zlib/libcap: $PREFIX"
+if [ ! -f "$PREFIX/include/netinet/sctp.h" ] || [ ! -f "$PREFIX/lib/libsctp.so" ]; then
+  printf 'building pinned lksctp-tools into %s\n' "$PREFIX"
+  LK="$DEPS/.lksctp-build"
+  rm -rf "$LK" && git init -q "$LK" &&
+    git -C "$LK" remote add origin "$LKSCTP_URL" &&
+    git -C "$LK" fetch -q --depth 1 origin "$LKSCTP_HEAD" &&
+    git -C "$LK" checkout -q --detach FETCH_HEAD ||
+    die "lksctp fetch failed"
+  (cd "$LK" && ./bootstrap > bootstrap.log 2>&1 &&
+    ./configure --prefix="$PREFIX" > configure.log 2>&1 &&
+    make -j8 > make.log 2>&1 && make install > install.log 2>&1) ||
+    die "lksctp build failed (see $LK/*.log)"
+fi
+# Fresh mouse07410@ASN1_HEAD builds segfault with current flex/bison;
+# asn1c is build-time codegen only, so the build uses a known-good
+# installed compiler (override with OAI_ASN1C_EXEC, empty value restores
+# the pinned ExternalProject download path).
+CMAKE_BIN="$PREFIX/bin/cmake" NINJA_BIN="$PREFIX/bin/ninja"
+PKGCONF="$PREFIX/bin/pkg-config" STAMP_TAG="conda-v1"
+ASN1C_CMAKE_ARG="-DASN1C_EXEC:FILEPATH=$OAI_ASN1C_EXEC" ASN1C_AUTO_DL=OFF
+ASN1C_CHECK_BIN="$OAI_ASN1C_EXEC"
+if [ -z "$OAI_ASN1C_EXEC" ]; then
   ASN1C_CMAKE_ARG="-DASN1C_EXEC:FILEPATH=" ASN1C_AUTO_DL=ON
   ASN1C_CHECK_BIN="$BUILD/bin/asn1c"
+else
+  [ -x "$OAI_ASN1C_EXEC" ] || die "working asn1c required: $OAI_ASN1C_EXEC"
 fi
 
 for dir in "$DEPS" "$DEPS/oai-shm" "$DIST" "$SOURCE" "$BUILD"; do
@@ -172,13 +145,11 @@ export CCACHE_BASEDIR="$SOURCE" CCACHE_COMPILERCHECK=content
 unset CPM_USE_LOCAL_PACKAGES CPM_DOWNLOAD_ALL CCACHE_PREFIX CCACHE_PATH CCACHE_CONFIGPATH
 mkdir -p "$CPM_SOURCE_CACHE" "$CCACHE_DIR"
 
-CMAKE_PREFIX_ARGS=""
-[ "$OAI_TOOLCHAIN" = conda ] && CMAKE_PREFIX_ARGS="-DCMAKE_PREFIX_PATH=$OAI_CONDA_PREFIX"
-# Native mode deliberately leaves ASN1C_EXEC empty: the upstream pinned
-# ExternalProject then builds/installs ASN1c inside BUILD, even if /opt/asn1c
-# or an apt compiler exists. Autoreconf/bison/flex/libtool/make are checked
-# above. ExternalProject stamps preserve incremental builds on subsequent
-# invocations. Conda mode uses a known-good installed asn1c (see above).
+CMAKE_PREFIX_ARGS="-DCMAKE_PREFIX_PATH=$PREFIX"
+# ASN1C_EXEC points at the known-good installed asn1c (see above), unless
+# OAI_ASN1C_EXEC is empty: the upstream pinned ExternalProject then
+# builds/installs ASN1c inside BUILD. ExternalProject stamps preserve
+# incremental builds on subsequent invocations.
 "$CMAKE_BIN" -S "$SOURCE" -B "$BUILD" -G Ninja \
   -DCMAKE_MAKE_PROGRAM="$NINJA_BIN" \
   -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
@@ -237,18 +208,16 @@ for filename in "${FILES[@]}"; do
   install -m 0755 "$BUILD/$filename" "$STAGE/$filename"
   patchelf --set-rpath '$ORIGIN' "$STAGE/$filename"
 done
-if [ "$OAI_TOOLCHAIN" = conda ]; then
-  # Ship the conda runtime closure into DIST so the $ORIGIN RUNPATH resolves
-  # conda libraries first instead of silently binding system ones (a newer
-  # conda libstdc++/libssl than the host's is the expected case, not luck).
-  for filename in "${FILES[@]}"; do
-    ldd "$BUILD/$filename" 2>/dev/null
-  done | awk -v p="$OAI_CONDA_PREFIX/" '($3 ~ "^" p) {print $1 "|" $3}' | sort -u |
-    while IFS='|' read -r soname src; do
-      [ -n "$soname" ] && [ -f "$src" ] || die "cannot ship runtime lib: $soname"
-      [ -e "$STAGE/$soname" ] || install -m 0755 "$(readlink -f "$src")" "$STAGE/$soname"
-    done
-fi
+# Ship the conda runtime closure into DIST so the $ORIGIN RUNPATH resolves
+# conda libraries first instead of silently binding system ones (a newer
+# conda libstdc++/libssl than the host's is the expected case, not luck).
+for filename in "${FILES[@]}"; do
+  ldd "$BUILD/$filename" 2>/dev/null
+done | awk -v p="$PREFIX/" '($3 ~ "^" p) {print $1 "|" $3}' | sort -u |
+  while IFS='|' read -r soname src; do
+    [ -n "$soname" ] && [ -f "$src" ] || die "cannot ship runtime lib: $soname"
+    [ -e "$STAGE/$soname" ] || install -m 0755 "$(readlink -f "$src")" "$STAGE/$soname"
+  done
 for filename in "${FILES[@]}"; do
   readelf -d "$STAGE/$filename" > "$LOG/$filename.dynamic.txt"
   ldd "$STAGE/$filename" > "$LOG/$filename.ldd.txt" 2>&1 || die "cannot resolve $filename libraries"
@@ -264,4 +233,4 @@ for staged in "$STAGE"/*; do
 done
 rmdir "$STAGE"
 STAGE=
-printf 'Installed gated %s OAI v3.0.0 to %s\nLogs: %s\n' "$OAI_TOOLCHAIN" "$DIST" "$LOG"
+printf 'Installed gated conda OAI v3.0.0 to %s\nLogs: %s\n' "$DIST" "$LOG"

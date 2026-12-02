@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 CAMPAIGN=$(realpath -- "${1:?Usage: build_mongo_driver.sh CAMPAIGN [CONDA_PREFIX]}")
-PREFIX=${2:-$HOME/miniforge3/envs/5ghoul23}
+PREFIX=${2:-$HOME/miniforge3/envs/5ghoul}
 SOURCE="$CAMPAIGN/mongo-c-driver"
 BUILD="$SOURCE/build-fixed"
 DIST="$CAMPAIGN/mongo-driver-dist"
@@ -14,8 +14,8 @@ export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 unset CC CXX CFLAGS CXXFLAGS CPPFLAGS LDFLAGS LD_LIBRARY_PATH LD_PRELOAD
 unset CMAKE_C_FLAGS CMAKE_CXX_FLAGS CMAKE_ARGS CMAKE_OPTIONS
 [[ -d "$GCC_DIR" ]] || { echo "Missing GCC16.2.0 headers: $GCC_DIR" >&2; exit 1; }
-[[ -x "$PREFIX/bin/clang-23" && -x "$PREFIX/bin/clang++-23" ]] || {
-  echo "Missing clang23 toolchain in $PREFIX" >&2; exit 1;
+[[ -x "$PREFIX/bin/gcc" && -x "$PREFIX/bin/g++" ]] || {
+  echo "Missing gcc toolchain in $PREFIX" >&2; exit 1;
 }
 if [[ ! -d "$SOURCE/.git" ]]; then
   git clone --depth 1 --branch 1.30.2 https://github.com/mongodb/mongo-c-driver.git "$SOURCE"
@@ -29,15 +29,16 @@ else
   git -C "$SOURCE" apply --check "$PATCH"
   git -C "$SOURCE" apply "$PATCH"
 fi
-FLAGS="--gcc-install-dir=$GCC_DIR -idirafter /usr/include"
+FLAGS="-idirafter /usr/include"
 ARGS=(cmake -S "$SOURCE" -B "$BUILD" -GNinja
   -DCMAKE_BUILD_TYPE=RelWithDebInfo
   "-DCMAKE_INSTALL_PREFIX=$DIST"
-  "-DCMAKE_C_COMPILER=$PREFIX/bin/clang-23"
-  "-DCMAKE_CXX_COMPILER=$PREFIX/bin/clang++-23"
+  "-DCMAKE_C_COMPILER=$PREFIX/bin/gcc"
+  "-DCMAKE_CXX_COMPILER=$PREFIX/bin/g++"
   "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS"
   "-DCMAKE_PREFIX_PATH=$PREFIX"
   "-DCMAKE_INSTALL_RPATH=$DIST/lib;$PREFIX/lib"
+  -DMONGO_USE_LLD=OFF
   -DENABLE_STATIC=OFF -DENABLE_TESTS=OFF -DENABLE_EXAMPLES=OFF)
 printf '%q ' "${ARGS[@]}" > "$CAMPAIGN/mongo-driver-configure-fixed.command"
 printf '\n' >> "$CAMPAIGN/mongo-driver-configure-fixed.command"

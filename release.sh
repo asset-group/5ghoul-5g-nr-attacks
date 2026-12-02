@@ -11,6 +11,6 @@ tar -I 'zstd -c -T0 --ultra -20 -' --owner=1000 --group=1000 \
   README.md icon.png imgui.ini environment.yml container.sh bin/ modules/ \
   configs/ bindings/ scripts/python_env.sh scripts/test_* scripts/open5gs-dbctl.sh \
   scripts/packet_hex_to_c_array.py src/wdissector.h src/ModulesInclude.hpp \
-  src/ModulesStub.cpp libs/json.hpp src/GlobalConfig.hpp "${WS_HEADERS[@]}" \
-  3rd-party/adb/ 3rd-party/uhubctl/ 3rd-party/usbip/ src/drivers/shm_interface examples/
+  src/ModulesStub.cpp src/GlobalConfig.hpp "${WS_HEADERS[@]}" \
+  3rd-party/adb/ 3rd-party/uhubctl/ src/drivers/shm_interface examples/
 echo 'Created release/wdissector.tar.zst (runtime bundle; source installs use a Git clone)'

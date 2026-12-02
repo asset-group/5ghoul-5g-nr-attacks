@@ -2,22 +2,19 @@
 # Install with: ./requirements.sh
 # Configure and build with: ./build.sh
 # Python tooling and the embedded interpreter both use conda Python 3.11.
-# pybind11 and nlohmann/json remain vendored; do not install competing headers.
-name: 5ghoul23
+# pybind11, nlohmann/json and libtins come from conda-forge (this file);
+# their in-tree vendored copies are retired. tinyprocess stays vendored
+# (conda 2.0.4 lacks the live process_cwd/detached API).
+name: 5ghoul
 channels:
   - conda-forge
 dependencies:
   - python=3.11
   - pip
-  - clang=23.1.6
-  - clangxx=23.1.6
-  - clang-tools=23.1.6
-  - lld=23.1.6
-  - llvm=23.1.6
-  - llvm-tools=23.1.6
-  - llvmdev=23.1.6
   - gcc=16.2.0
   - gxx=16.2.0
+  # gcc-only toolchain (Dec 2026): no clang/llvm/lld packages; LTO is
+  # plain gcc -flto=auto via CMakeLists COMMON_FLAGS + add_link_options.
   - cmake>=3.18.4
   - ninja
   - meson
@@ -35,21 +32,23 @@ dependencies:
   # libtalloc-dev stays apt.
   - libmicrohttpd
   - yaml
+  # Open5GS UPF arp-nd; satisfies meson >=3.4, replaces r4.5 fork seed.
+  - libtins=4.5
+  # Exact vendored version; consumers move to <nlohmann/json.hpp>.
+  - nlohmann_json=3.10.5
+  # Matches vendored 2.11.0.dev1; consumed via CMake find_package.
+  - pybind11=2.11.1
   # USRP/X310 RF driver for OAI (OAI_USRP=ON). Pinned to 4.11.0.0: OAI
   # v3.0.0's radio/USRP/CMakeLists.txt special-cases that version
   # (Boost::thread link).
   - uhd=4.11.0.0
   # Former apt -dev packages, kept available from conda instead of the
-  # system requirements (no in-tree consumer today; uhubctl's prebuilt
-  # binary still uses the system libusb runtime).
-  - fftw
+  # system requirements (uhubctl's prebuilt binary still uses the system
+  # libusb runtime). fftw/libblas/liblapack/mbedtls/readline/yaml-cpp/bc
+  # removed 2026-12-02: no in-tree consumer (grep src/ bindings/ modules/
+  # CMakeLists.txt scripts/ 3rd-party/*/build.sh).
   - gmp
-  - libblas
-  - liblapack
   - libusb
-  - mbedtls
-  - readline
-  - yaml-cpp
   - swig
   - git
   - zstd
@@ -67,7 +66,9 @@ dependencies:
   - libpcap
   - libconfig
   # Namespace-local subscriber database; Open5GS's C driver is built separately.
-  # conda-forge libmongoc/libbson 1.23.2 conflict with current ICU/snappy pins.
+  # libmongoc/libbson stay on the separately built C driver: the ICU/snappy
+  # conflict applies to conda-forge 1.23.2 (2.5.10 exists now); mongo
+  # migration is out of scope.
   - mongodb=8.0.23
   - libboost-devel=1.90.0
   - folly=2026.10.26.00
@@ -110,7 +111,6 @@ dependencies:
   - libtiff
   - tbb
   - sshpass
-  - bc
   - curl
   - wget
   - nodejs

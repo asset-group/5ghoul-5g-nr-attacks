@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 MINIFORGE=${MINIFORGE_ROOT:-$HOME/miniforge3}
-PREFIX="$MINIFORGE/envs/5ghoul23"
+PREFIX="$MINIFORGE/envs/5ghoul"
 DEPS="$ROOT/.deps"
 LOG="$ROOT/logs/install"
 die() { echo "requirements.sh: $*" >&2; exit 1; }
@@ -24,17 +24,27 @@ df -h "$ROOT"
 # gap (fftw/blas/lapack/gmp/readline/usb/mbedtls/yaml-cpp) are conda
 # packages now, not apt. libgnutls28-dev goes with them: it depends on
 # libgmp-dev (cannot prune gmp while it stays), and both Open5GS and the
-# fuzzer already link conda gnutls/curl.
+# fuzzer already link conda gnutls/curl. The build toolchain (cmake,
+# ninja-build, git, autoconf, automake, libtool, bison, flex, binutils,
+# patchelf) is conda-provided (environment.yml; $PREFIX/bin) with no
+# /usr/bin hardcode in scripts/CMakeLists, so it is not apt-installed.
+# libc6-dev (not build-essential: conda gcc 16.2.0 is the compiler) keeps
+# /usr/include populated for the -idirafter /usr/include fallback flags in
+# build.sh and scripts/build_{open5gs,mongo_driver}.sh. xxd has zero repo
+# usage. libssl-dev/zlib1g-dev are conda-resolved: the last Open5GS build
+# bound conda libssl 3.6.5 (meson-log + intro-dependencies absolute conda
+# paths, conda pkgconfig dirs first in PKG_CONFIG_PATH), zlib is not a
+# direct dependency anywhere, libcef.so NEEDED lists neither libssl nor
+# libz, and the conda env ships openssl/zlib headers and libs.
 SUDO=()
 if ((EUID)); then SUDO=(sudo); fi
 "${SUDO[@]}" apt-get update
 "${SUDO[@]}" apt-get install -y --no-install-recommends \
-  ca-certificates curl git sudo build-essential cmake ninja-build \
-  pkg-config autoconf automake libtool bison flex binutils patchelf \
+  ca-certificates curl sudo libc6-dev \
+  pkg-config \
   libtalloc-dev \
-  libssl-dev zlib1g-dev \
   libxss1 libnss3 libnspr4 libatk-bridge2.0-0 libxtst6 \
-  kmod psmisc tcpdump iproute2 iptables util-linux xxd
+  kmod psmisc tcpdump iproute2 iptables util-linux
 
 if [[ ! -f "$MINIFORGE/etc/profile.d/conda.sh" ]]; then
   [[ ! -e "$MINIFORGE" ]] || die "incomplete Miniforge directory: $MINIFORGE"

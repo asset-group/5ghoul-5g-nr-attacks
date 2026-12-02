@@ -422,10 +422,11 @@ sudo bin/5g_fuzzer --MCC=001 --MNC=01 --EnableMutation=true --gui # Run with gra
 ## 6. 🛠️ (Optional) Build _5Ghoul_ software from source
 
 The default source build on **Ubuntu 26.04 x86_64** uses Miniforge and the single
-`environment.yml` profile named `5ghoul23`: clang/LLVM/LLD 23.1.6, GCC/G++
-16.2.0 headers, Boost 1.90.0, folly 2026.10.26.00 and fmt 12.1.0.
+`environment.yml` profile named `5ghoul`: GCC/G++ 16.2.0, Boost 1.90.0,
+folly 2026.10.26.00 and fmt 12.1.0.
 Python 3.11 tooling dependencies are installed from `modules/requirements.txt`
-by that environment file; pybind11 and nlohmann/json remain vendored.
+by that environment file; pybind11, nlohmann/json and libtins come from
+conda-forge (tinyprocess stays vendored).
 There are exactly two source installation/build entry points:
 
 ```bash
@@ -437,18 +438,18 @@ cd 5ghoul-5g-nr-attacks
 
 `requirements.sh` installs native Linux/core/OAI development and runtime
 packages, bootstraps checksummed Miniforge 26.9.4-2 if absent, creates or updates
-`5ghoul23` from **environment.yml only**, installs pip dependencies and mongosh,
+`5ghoul` from **environment.yml only**, installs pip dependencies and mongosh,
 repairs Boost.System metadata and the liblzma development symlink, initializes
 all five submodules, and applies their patches without resetting/cleaning local
 files. Conflicting patches or dirty wrong-version checkouts fail loudly.
 It does not compile anything; all compilation happens in `build.sh`.
 
 `build.sh` first builds libmongoc/libbson 1.30.2 and patched Open5GS v2.8.0
-(conda Clang toolchain) plus the OAI v3.0.0 SHM distribution (conda gcc
+(conda gcc toolchain) plus the OAI v3.0.0 SHM distribution (conda gcc
 toolchain), then performs the one CMake configure and an incremental Ninja
-build through that conda environment. It selects GCC 16.2.0 headers explicitly,
-supplies `-include cstdint`, preserves lld probe/LLVM archive handling and the
-proven include/link flags, and disables Wireshark GUI, Lua and WERROR. It does
+build through that conda environment. It supplies `-include cstdint`, links
+with GNU ld plus gcc LTO (`-flto=auto`) and the proven include/link flags,
+and disables Wireshark GUI, Lua and WERROR. It does
 not install dependencies, patch submodules or clean generated data. Set
 `JOBS=8` (the default) to bound build parallelism; `MINIFORGE_ROOT` overrides
 `$HOME/miniforge3` consistently in both entry points. Logs are under
@@ -476,7 +477,7 @@ scale by 1000 rather than 1024; unit-zero defaults are unaffected.
 
 Subscriber provisioning uses the real `mongosh` shell, not legacy `mongo`.
 `requirements.sh` installs pinned mongosh 2.14.3 in the conda environment;
-activate `5ghoul23` and keep its `bin` directory on `PATH`, including when
+activate `5ghoul` and keep its `bin` directory on `PATH`, including when
 launching the fuzzer.
 dbctl fails explicitly if mongosh is missing; a no-op `mongo` cannot provision
 subscribers. To avoid migrating old records, start a fresh database, set

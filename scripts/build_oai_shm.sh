@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 die() { echo "ERROR: $*" >&2; exit 1; }
 [ $# -le 1 ] || die "usage: $0 [CONDA_PREFIX]"
-PREFIX="${1:-${CONDA_PREFIX:-$HOME/miniforge3/envs/5ghoul23}}"
+PREFIX="${1:-${CONDA_PREFIX:-$HOME/miniforge3/envs/5ghoul}}"
 [ -d "$PREFIX/lib" ] || die "conda environment not found: $PREFIX"
 PREFIX="$(cd "$PREFIX" && pwd -P)"
 
@@ -29,7 +29,7 @@ unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER
 unset PKG_CONFIG_PATH PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR CONFIG_SITE MAKE MAKEFLAGS MFLAGS
 unset CONDA_BUILD_SYSROOT CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM CMAKE_GENERATOR_TOOLSET
 # Toolchain: the conda gcc toolchain and prefix libraries ($PREFIX, the
-# script argument, normally 5ghoul23). Only lksctp-tools is built from
+# script argument, normally 5ghoul). Only lksctp-tools is built from
 # source (no conda-forge package).
 OAI_ASN1C_EXEC="${OAI_ASN1C_EXEC:-/opt/asn1c/bin/asn1c}"
 LKSCTP_URL="https://github.com/sctp/lksctp-tools.git"

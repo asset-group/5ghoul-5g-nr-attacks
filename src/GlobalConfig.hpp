@@ -1,6 +1,6 @@
-//  To parse this JSON data, first install
+//  To parse this JSON data, first install the conda-forge package
 //
-//      json.hpp  https://github.com/nlohmann/json
+//      nlohmann_json  (provides <nlohmann/json.hpp>)
 //
 //  Then include this file, and then do
 //
@@ -9,7 +9,7 @@
 #pragma once
 
 #include <variant>
-#include "json.hpp"
+#include <nlohmann/json.hpp>
 
 #ifndef NLOHMANN_OPT_HELPER
 #define NLOHMANN_OPT_HELPER

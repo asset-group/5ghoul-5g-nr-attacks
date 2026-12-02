@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 // Libs - Misc
-#include "json.hpp"
+#include <nlohmann/json.hpp>
 #include "libs/log_misc_utils.hpp"
 #include "libs/mv_average.hpp"
 #include "libs/oai_tracing/T_IDs.h"

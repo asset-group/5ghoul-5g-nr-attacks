@@ -16,7 +16,6 @@
       <change beforePath="$PROJECT_DIR$/../../libs/serialport/include/serial/serial.h" beforeDir="false" afterPath="$PROJECT_DIR$/../../libs/serialport/include/serial/serial.h" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../../libs/serialport/src/impl/unix.cc" beforeDir="false" afterPath="$PROJECT_DIR$/../../libs/serialport/src/impl/unix.cc" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../../libs/serialport/src/serial.cc" beforeDir="false" afterPath="$PROJECT_DIR$/../../libs/serialport/src/serial.cc" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../../libs/tinyprocess/process_unix.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/../../libs/tinyprocess/process_unix.cpp" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../../release/wireshark_3.3.0-1_amd64.deb" beforeDir="false" afterPath="$PROJECT_DIR$/../../release/wireshark_3.3.0-1_amd64.deb" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../../scripts/run_benchmark.sh" beforeDir="false" afterPath="$PROJECT_DIR$/../../scripts/run_benchmark.sh" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../../scripts/start_enb.sh" beforeDir="false" afterPath="$PROJECT_DIR$/../../scripts/start_enb.sh" afterDir="false" />

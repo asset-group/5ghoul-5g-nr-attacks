@@ -6,5 +6,5 @@ USER user
 WORKDIR /home/user/wdissector
 COPY --chown=user:user . .
 RUN ./requirements.sh
-ENV PATH="/home/user/miniforge3/envs/5ghoul23/bin:${PATH}"
+ENV PATH="/home/user/miniforge3/envs/5ghoul/bin:${PATH}"
 CMD ["sleep", "infinity"]

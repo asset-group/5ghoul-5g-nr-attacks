@@ -1,32 +1,16 @@
 cmake_minimum_required(VERSION 3.18.4)
 # ---------------------------------------------------------------------------
-# Toolchain note (issue #46, WSL2 / Ubuntu 26.04)
+# Toolchain note (gcc-only since Dec 2026; was conda clang/lld, issue #46)
 #
-# The compiler is conda-forge clang, selected by major version through the
-# WDS_CLANG_MAJOR cache variable (default 23 = clang/LLD/LLVM 23.1.6, the
-# release pinned in the single default environment.yml).
-#
-# Two linker facts drive the code below:
-#  * conda-forge's clang ships no LLVMgold.so, so GNU ld cannot load the
-#    thin-LTO plugin and every CMake probe link fails:
-#        .../bin/x86_64-conda-linux-gnu-ld: .../lib/LLVMgold.so:
-#        error loading plugin: cannot open shared object file
-#    A failing probe link makes check_include_file()/check_c_source_runs()
-#    report "not found", which is what aborted configure at Wireshark's
-#    HAVE_C99_VSNPRINTF test (libs/wireshark/ConfigureChecks.cmake:139).
-#    With lld the identical probe compiles, links and exits 0.
-#  * lld <= 19 is installed by conda-forge as lld-<major>, and the driver
-#    accepts -fuse-ld=lld-<major>.  lld 20+ ships only ld.lld/lld and clang
-#    rejects "-fuse-ld=lld-23" with "invalid linker name", so the name is
-#    resolved from what is installed instead of being hardcoded.
-#
-# llvm-tools supplies the bitcode-aware llvm-ar/llvm-ranlib that thin-LTO
-# archives require (conda's gcc-ar is plugin-less).
+# The compiler is conda-forge GCC/G++ 16.2.0 (environment.yml `5ghoul`
+# profile), GNU ld, and gcc-ar/gcc-ranlib for LTO archives.  LTO is plain
+# gcc `-flto=auto` on x86_64 (compile side in COMMON_FLAGS below, link side
+# in add_link_options); conda gcc 16.2.0 ships liblto_plugin, so no LLVM
+# packages are needed.  History: clang/lld + thin-LTO needed lld because
+# conda clang shipped no LLVMgold.so for GNU-ld plugin loads.
 # ---------------------------------------------------------------------------
-set(WDS_CLANG_MAJOR "23" CACHE STRING
-  "conda-forge clang major version to build with (default profile: 23)")
-set(CMAKE_C_COMPILER "clang-${WDS_CLANG_MAJOR}")
-set(CMAKE_CXX_COMPILER "clang++-${WDS_CLANG_MAJOR}")
+set(CMAKE_C_COMPILER "gcc")
+set(CMAKE_CXX_COMPILER "g++")
 
 project(
   wdissector
@@ -121,8 +105,8 @@ set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
 
 # Global compiler options
 # C++20 is required (std::unordered_map::contains, if constexpr on concepts).
-# The default profile uses GCC 16.2.0 headers with clang 23.1.6.
-# build.sh selects that installation and includes cstdint explicitly.
+# The default profile builds everything with conda GCC/G++ 16.2.0.
+# build.sh includes cstdint explicitly.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 11)
@@ -130,7 +114,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if (${CMAKE_HOST_SYSTEM_PROCESSOR} STREQUAL "x86_64")
   set(COMMON_FLAGS
-    "-fno-stack-protector -fpic -Wall -Wno-braced-scalar-init -Wno-unused-variable -Wno-reorder -flto=thin"
+    "-fno-stack-protector -fpic -Wall -Wno-braced-scalar-init -Wno-unused-variable -Wno-reorder -flto=auto"
   )
 else()
   set(COMMON_FLAGS
@@ -144,37 +128,25 @@ set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
 set(CMAKE_BUILD_RPATH $ORIGIN bin)
 set(CMAKE_FIND_LIBRARY_SUFFIXES ".so" ".a")
 
-# Configure linker (enforce lld from the same LLVM release as clang)
-find_program(WDS_LLD_VERSIONED NAMES lld-${WDS_CLANG_MAJOR} ld.lld-${WDS_CLANG_MAJOR})
-if(WDS_LLD_VERSIONED)
-  set(WDS_LLD_NAME "lld-${WDS_CLANG_MAJOR}")
-else()
-  # lld 20+ installs only ld.lld/lld; -fuse-ld=lld resolves ld.lld in PATH.
-  find_program(WDS_LLD_UNVERSIONED NAMES ld.lld lld REQUIRED)
-  set(WDS_LLD_NAME "lld")
-endif()
-log(INFO "Linker: -fuse-ld=${WDS_LLD_NAME} (${WDS_LLD_VERSIONED}${WDS_LLD_UNVERSIONED})")
-add_link_options("-fuse-ld=${WDS_LLD_NAME}")
+# GCC-only toolchain: default GNU ld (no -fuse-ld), LTO via -flto=auto on
+# both the compile side (COMMON_FLAGS above) and the link side here.
+# Probes (try_compile/check_*) intentionally skip LTO: they link through
+# CMAKE_*_LINKER_FLAGS, and -flto would only slow configure down.
+add_link_options(-flto=auto)
 
-# Probes must link with lld as well.  add_link_options() above only applies to
-# targets; CMake's try_compile()/check_* probes use CMAKE_*_LINKER_FLAGS.  With
-# GNU ld those probe links fail (LLVMgold.so missing), which silently turns
-# every ConfigureChecks result into "not found" -- including Wireshark's C99
-# vsnprintf requirement at libs/wireshark/ConfigureChecks.cmake:139.
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fuse-ld=${WDS_LLD_NAME}")
-set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fuse-ld=${WDS_LLD_NAME}")
-set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -fuse-ld=${WDS_LLD_NAME}")
-
-# Thin-LTO object files must be archived/indexed by LLVM's ar, not conda's
-# gcc-ar (also plugin-less).  llvm-tools provides both, versioned or plain.
-find_program(LLVM_AR_EXECUTABLE NAMES llvm-ar-${WDS_CLANG_MAJOR} llvm-ar)
-find_program(LLVM_RANLIB_EXECUTABLE NAMES llvm-ranlib-${WDS_CLANG_MAJOR} llvm-ranlib)
-if(LLVM_AR_EXECUTABLE)
-  set(CMAKE_AR "${LLVM_AR_EXECUTABLE}")
+# LTO objects are archived/indexed with gcc-ar/gcc-ranlib so archive members
+# participate in link-time optimization (conda gcc 16.2.0 ships
+# liblto_plugin).  Not REQUIRED: without them plain ar still links, since
+# gcc emits fat objects by default.
+find_program(GCC_AR_EXECUTABLE NAMES gcc-ar)
+find_program(GCC_RANLIB_EXECUTABLE NAMES gcc-ranlib)
+if(GCC_AR_EXECUTABLE)
+  set(CMAKE_AR "${GCC_AR_EXECUTABLE}" CACHE FILEPATH "Archiver for LTO objects" FORCE)
 endif()
-if(LLVM_RANLIB_EXECUTABLE)
-  set(CMAKE_RANLIB "${LLVM_RANLIB_EXECUTABLE}")
+if(GCC_RANLIB_EXECUTABLE)
+  set(CMAKE_RANLIB "${GCC_RANLIB_EXECUTABLE}" CACHE FILEPATH "Indexer for LTO objects" FORCE)
 endif()
+log(INFO "Linker: default GNU ld; archiver: ${CMAKE_AR}")
 
 # Print some options
 log(INFO "CMAKE_BUILD_TYPE: ${CMAKE_BUILD_TYPE}")
@@ -300,7 +272,9 @@ add_subdirectory(${PROJECT_SOURCE_DIR}/libs/serialport)
 # Graphviz C++ Library (gvpp target)
 add_subdirectory(${PROJECT_SOURCE_DIR}/libs/gvpp)
 
-# tinyprocess (process library)
+# tinyprocess (process library) stays vendored: conda-forge
+# tiny-process-library 2.0.4 cannot express this tree's live `process_cwd` /
+# `detached` (setsid) behavior, and ships no *-config-version.cmake.
 add_subdirectory(${PROJECT_SOURCE_DIR}/libs/tinyprocess)
 
 # react-cpp (event loop library)
@@ -348,9 +322,14 @@ set(PYTHON_LIBRARY ${Python3_LIBRARIES})
 # (Framework.hpp WD_PYTHON, QCMonitor/QCSuper).
 add_compile_definitions(WD_PYTHON_DEFAULT="${Python3_EXECUTABLE}")
 
-add_subdirectory(${PROJECT_SOURCE_DIR}/libs/pybind11/)
-target_link_directories(pybind11::embed INTERFACE
-  ${Python3_LIBRARY_DIRS})
+# PyBind11 comes from the conda env (conda-forge 2.11.1).  Its config exports
+# `pybind11::embed` -- the same target name the FUZZER_LIBS lists already use,
+# so the link lines below are unchanged.  The old target_link_directories hack
+# (appending ${Python3_LIBRARY_DIRS}) is dropped: the conda config propagates
+# the interpreter linkage itself.
+# Verified in 5ghoul: $PREFIX/share/cmake/pybind11 exports
+# `pybind11::embed` (plus headers/module/python_headers).
+find_package(pybind11 2.11.1 REQUIRED)
 
 # Dynamo (shared library loader)
 add_subdirectory(${PROJECT_SOURCE_DIR}/libs/dynalo/)
@@ -366,13 +345,18 @@ find_package(ZeroMQ CONFIG REQUIRED)
 # fmt and folly come from the conda env: fmt 12.1.0 and folly 2026.10.26.00.
 # conda's libfolly is compiled against fmt 12, so the vendored fmt 9.1.1 tree
 # cannot be mixed with it in the same translation units.  Both packages are
-# already present in env 5ghoul23 and satisfy each other's pins
+# already present in env 5ghoul and satisfy each other's pins
 # (folly: fmt >=12.1.0,<12.2.0, libboost >=1.90,<1.91, glog >=0.7.1,<0.8,
 #  libstdcxx >=15 -- the env has libstdcxx 16.2.0).
 find_package(fmt CONFIG REQUIRED)
 find_package(folly CONFIG REQUIRED)
 log(INFO "conda fmt:   ${fmt_VERSION}")
 log(INFO "conda folly: ${FOLLY_INCLUDE_DIR}")
+# nlohmann_json comes from the conda env (conda-forge 3.10.5, header-only).
+# Verified in 5ghoul: $PREFIX/lib/cmake/nlohmann_json exports
+# `nlohmann_json::nlohmann_json`.  The version floor below enforces the
+# agreed pin at configure time.
+find_package(nlohmann_json 3.10.5 REQUIRED)
 
 # Build Wireshark if needed
 if(NOT WIRESHARK_GUI)
@@ -597,6 +581,7 @@ set(FUZZER_LIBS
   reactcpp
   ${PcapPlusPlus}
   pybind11::embed
+  nlohmann_json::nlohmann_json
   cefdll_wrapper
   serial
   rtaudio
@@ -620,6 +605,7 @@ set(MINIMAL_FUZZER_LIBS
   reactcpp
   ${PcapPlusPlus}
   pybind11::embed
+  nlohmann_json::nlohmann_json
   serial
   rtaudio
   Gist)
@@ -638,6 +624,7 @@ set(EXPLOITER_LIBS
   reactcpp
   ${PcapPlusPlus}
   serial
+  nlohmann_json::nlohmann_json
   rtaudio
   Gist)
 
